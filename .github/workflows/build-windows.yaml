@@ -17,6 +17,9 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Tag version 33.0.3 locally (OBS reads its version from git)
+        run: git tag -f 33.0.3
+
       - name: Build OBS Studio 33.0.3 (patched obs-browser)
         uses: ./.github/actions/build-obs
         with:
