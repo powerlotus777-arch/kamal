@@ -1,0 +1,50 @@
+name: Build obs-browser with Custom JavaScript (Windows x64)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-x64:
+    runs-on: windows-2025-vs2026
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Build OBS Studio 33.0.3 (patched obs-browser)
+        uses: ./.github/actions/build-obs
+        with:
+          target: x64
+          config: RelWithDebInfo
+
+      - name: Collect obs-browser files
+        run: |
+          $out = "${{ github.workspace }}/obs-browser-customjs"
+          New-Item -ItemType Directory -Force "$out/obs-plugins/64bit","$out/data/obs-plugins/obs-browser" | Out-Null
+          $inst = "${{ github.workspace }}/build_x64/install"
+          Get-ChildItem -Recurse $inst -Filter 'obs-browser*' -File | Select-Object FullName,Length | Format-Table -AutoSize
+          Copy-Item "$inst/obs-plugins/64bit/obs-browser.dll" "$out/obs-plugins/64bit/"
+          Copy-Item "$inst/obs-plugins/64bit/obs-browser-page.exe" "$out/obs-plugins/64bit/"
+          Copy-Item -Recurse "$inst/data/obs-plugins/obs-browser/*" "$out/data/obs-plugins/obs-browser/"
+          Get-FileHash -Algorithm SHA256 "$out/obs-plugins/64bit/*" | Format-Table -AutoSize
+
+      - name: Upload obs-browser files
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: obs-browser-customjs-33.0.3-windows-x64
+          path: ${{ github.workspace }}/obs-browser-customjs
+
+      - name: Upload full OBS build (fallback)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: obs-studio-33.0.3-customjs-install-x64
+          path: ${{ github.workspace }}/build_x64/install
+          if-no-files-found: ignore
+          retention-days: 7
