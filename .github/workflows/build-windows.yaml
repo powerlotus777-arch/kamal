@@ -29,13 +29,20 @@ jobs:
       - name: Collect obs-browser files
         run: |
           $out = "${{ github.workspace }}/obs-browser-customjs"
-          New-Item -ItemType Directory -Force "$out/obs-plugins/64bit","$out/data/obs-plugins/obs-browser" | Out-Null
-          $inst = "${{ github.workspace }}/build_x64/install"
-          Get-ChildItem -Recurse $inst -Filter 'obs-browser*' -File | Select-Object FullName,Length | Format-Table -AutoSize
-          Copy-Item "$inst/obs-plugins/64bit/obs-browser.dll" "$out/obs-plugins/64bit/"
-          Copy-Item "$inst/obs-plugins/64bit/obs-browser-page.exe" "$out/obs-plugins/64bit/"
-          Copy-Item -Recurse "$inst/data/obs-plugins/obs-browser/*" "$out/data/obs-plugins/obs-browser/"
-          Get-FileHash -Algorithm SHA256 "$out/obs-plugins/64bit/*" | Format-Table -AutoSize
+          $inst = (Resolve-Path "${{ github.workspace }}/build_x64/install").Path
+          $files = Get-ChildItem -Recurse $inst -File | Where-Object { $_.FullName -match 'obs-browser' }
+          foreach ($f in $files) {
+            $rel = $f.FullName.Substring($inst.Length + 1)
+            $dest = Join-Path $out $rel
+            New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+            Copy-Item $f.FullName $dest
+            $h = (Get-FileHash -Algorithm SHA256 $f.FullName).Hash
+            Write-Output "::notice title=file::$rel $($f.Length) $h"
+          }
+          $dll = $files | Where-Object { $_.Name -eq 'obs-browser.dll' } | Select-Object -First 1
+          $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($dll.FullName))
+          Write-Output "::notice title=check::custom_js=$($text.Contains('custom_js')) js_enabled=$($text.Contains('js_enabled')) version=$($dll.VersionInfo.FileVersion)"
+          if ($text -match 'chromium-[0-9.]+') { Write-Output "::notice title=cef::$($Matches[0])" }
 
       - name: Upload obs-browser files
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -44,7 +51,7 @@ jobs:
           path: ${{ github.workspace }}/obs-browser-customjs
 
       - name: Upload full OBS build (fallback)
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: obs-studio-33.0.3-customjs-install-x64
