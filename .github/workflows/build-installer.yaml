@@ -43,7 +43,7 @@ jobs:
           $code = $LASTEXITCODE
           Pop-Location
           Write-Output "::notice title=makensis-exit::$code"
-          Get-Content installer/nsis.log | Select-String -Pattern 'error|warning|Output' | Select-Object -Last 6 | ForEach-Object { Write-Output "::warning title=makensis::$_" }
+          Get-Content installer/nsis.log | Where-Object { $_.Trim() } | Select-Object -Last 7 | ForEach-Object { Write-Output "::warning title=makensis::$_" }
           if ($code -ne 0) { exit 1 }
           Get-ChildItem -Recurse -Filter 'OBS-33.0.3-CustomJS-Setup.exe' | ForEach-Object { Write-Output "::notice title=found::$($_.FullName)" }
           $h = (Get-FileHash -Algorithm SHA256 OBS-33.0.3-CustomJS-Setup.exe).Hash
