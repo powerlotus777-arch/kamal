@@ -2,6 +2,9 @@ name: Build obs-browser with Custom JavaScript (Windows x64)
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'installer/**'
+      - '.github/workflows/build-installer.yaml'
   workflow_dispatch:
 permissions:
   contents: read
