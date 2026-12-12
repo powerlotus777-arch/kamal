@@ -41,7 +41,7 @@ jobs:
           Push-Location installer
           $ver = (& $mk /VERSION *>&1 | Out-String).Trim()
           Write-Output "::notice title=nsis-version::$ver"
-          $out = (& $mk /V4 obs-customjs.nsi *>&1 | Out-String)
+          $out = (& $mk /V3 "$env:GITHUB_WORKSPACE\installer\obs-customjs.nsi" *>&1 | Out-String)
           $code = $LASTEXITCODE
           $tail = ($out -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 15) -join '%0A'
           Write-Output "::warning title=makensis-output::$tail"
