@@ -27,14 +27,24 @@ jobs:
 
       - name: Build installer with NSIS
         run: |
-          $mk = Get-Command makensis -ErrorAction SilentlyContinue
-          if (-not $mk) { choco install nsis -y --no-progress; $env:PATH += ";${env:ProgramFiles(x86)}\NSIS" }
           $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes("obs-browser-customjs/core/obs-browser/obs-browser.dll"))
           Write-Output "::notice title=check::custom_js=$($text.Contains('custom_js')) js_enabled=$($text.Contains('js_enabled'))"
           if (-not $text.Contains('custom_js')) { throw "patched DLL does not contain custom_js" }
+          $mk = @("${env:ProgramFiles(x86)}\NSIS\makensis.exe", "${env:ProgramFiles}\NSIS\makensis.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $mk) {
+            choco install nsis -y --no-progress | Out-Null
+            $mk = @("${env:ProgramFiles(x86)}\NSIS\makensis.exe", "${env:ProgramFiles}\NSIS\makensis.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $mk) { Write-Output "::error title=nsis::makensis not found"; exit 1 }
+          Write-Output "::notice title=nsis::$mk"
           Push-Location installer
-          makensis /V2 obs-customjs.nsi
+          $log = & $mk /V2 obs-customjs.nsi 2>&1
+          $code = $LASTEXITCODE
           Pop-Location
+          if ($code -ne 0) {
+            $log | Select-Object -Last 8 | ForEach-Object { Write-Output "::error title=makensis::$_" }
+            exit 1
+          }
           $h = (Get-FileHash -Algorithm SHA256 OBS-33.0.3-CustomJS-Setup.exe).Hash
           Write-Output "::notice title=installer::OBS-33.0.3-CustomJS-Setup.exe $((Get-Item OBS-33.0.3-CustomJS-Setup.exe).Length) $h"
 
