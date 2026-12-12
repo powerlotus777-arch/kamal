@@ -37,14 +37,15 @@ jobs:
           }
           if (-not $mk) { Write-Output "::error title=nsis::makensis not found"; exit 1 }
           Write-Output "::notice title=nsis::$mk"
+          $ErrorActionPreference = 'Continue'
           Push-Location installer
-          $log = & $mk /V2 obs-customjs.nsi 2>&1
+          cmd /c "`"$mk`" /V3 obs-customjs.nsi > nsis.log 2>&1"
           $code = $LASTEXITCODE
           Pop-Location
-          if ($code -ne 0) {
-            $log | Select-Object -Last 8 | ForEach-Object { Write-Output "::error title=makensis::$_" }
-            exit 1
-          }
+          Write-Output "::notice title=makensis-exit::$code"
+          Get-Content installer/nsis.log | Select-String -Pattern 'error|warning|Output' | Select-Object -Last 6 | ForEach-Object { Write-Output "::warning title=makensis::$_" }
+          if ($code -ne 0) { exit 1 }
+          Get-ChildItem -Recurse -Filter 'OBS-33.0.3-CustomJS-Setup.exe' | ForEach-Object { Write-Output "::notice title=found::$($_.FullName)" }
           $h = (Get-FileHash -Algorithm SHA256 OBS-33.0.3-CustomJS-Setup.exe).Hash
           Write-Output "::notice title=installer::OBS-33.0.3-CustomJS-Setup.exe $((Get-Item OBS-33.0.3-CustomJS-Setup.exe).Length) $h"
 
