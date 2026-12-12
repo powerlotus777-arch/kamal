@@ -39,10 +39,11 @@ jobs:
           Write-Output "::notice title=nsis::$mk"
           $ErrorActionPreference = 'Continue'
           Push-Location installer
-          cmd /c "`"$mk`" /V3 obs-customjs.nsi > nsis.log 2>&1"
+          & $mk /V4 "/O$PWD\nsis.log" obs-customjs.nsi
           $code = $LASTEXITCODE
           Pop-Location
           Write-Output "::notice title=makensis-exit::$code"
+          Write-Output "::notice title=log::exists=$(Test-Path installer/nsis.log) lines=$((Get-Content installer/nsis.log -ErrorAction SilentlyContinue).Count)"
           Get-Content installer/nsis.log | Where-Object { $_.Trim() } | Select-Object -Last 7 | ForEach-Object { Write-Output "::warning title=makensis::$_" }
           if ($code -ne 0) { exit 1 }
           Get-ChildItem -Recurse -Filter 'OBS-33.0.3-CustomJS-Setup.exe' | ForEach-Object { Write-Output "::notice title=found::$($_.FullName)" }
